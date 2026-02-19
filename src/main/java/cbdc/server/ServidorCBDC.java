@@ -10,7 +10,6 @@ import com.formdev.flatlaf.FlatDarkLaf;
 import com.google.gson.Gson;
 
 import javax.swing.*;
-import javax.swing.border.*;
 import javax.swing.table.*;
 import java.awt.*;
 import java.awt.event.*;
@@ -42,6 +41,8 @@ public class ServidorCBDC extends JFrame {
     private static final Font FUENTE_BOLD = new Font("Segoe UI", Font.BOLD, 13);
     private static final Font FUENTE_TITULO = new Font("Segoe UI", Font.BOLD, 24);
     private static final Font FUENTE_NUM = new Font("Segoe UI Semibold", Font.PLAIN, 28);
+    private static final DateTimeFormatter FMT_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final int MAX_HILOS_CLIENTES = 20;
 
     private BancoCentral bce;
     private CuentaDAO cuentaDAO;
@@ -99,12 +100,14 @@ public class ServidorCBDC extends JFrame {
     private double pedirCoeficiente() {
         while (true) {
             String input = JOptionPane.showInputDialog(null,
-                "Introduce el coeficiente de caja del Banco Central\n(valor entre 0 y 1, ej: 0.05)",
-                "Configuración BCE", JOptionPane.QUESTION_MESSAGE);
-            if (input == null) System.exit(0);
+                    "Introduce el coeficiente de caja del Banco Central\n(valor entre 0 y 1, ej: 0.05)",
+                    "Configuración BCE", JOptionPane.QUESTION_MESSAGE);
+            if (input == null)
+                System.exit(0);
             try {
                 double val = Double.parseDouble(input.replace(",", "."));
-                if (val > 0 && val < 1) return val;
+                if (val > 0 && val < 1)
+                    return val;
                 JOptionPane.showMessageDialog(null, "El valor debe estar entre 0 y 1 (exclusivo)");
             } catch (NumberFormatException e) {
                 JOptionPane.showMessageDialog(null, "Introduce un número válido");
@@ -123,8 +126,10 @@ public class ServidorCBDC extends JFrame {
         // Icono
         try {
             var iconUrl = getClass().getResource("/images/euro.png");
-            if (iconUrl != null) setIconImage(new ImageIcon(iconUrl).getImage());
-        } catch (Exception ignored) {}
+            if (iconUrl != null)
+                setIconImage(new ImageIcon(iconUrl).getImage());
+        } catch (Exception ignored) {
+        }
 
         addWindowListener(new WindowAdapter() {
             @Override
@@ -181,9 +186,8 @@ public class ServidorCBDC extends JFrame {
         JPanel header = new JPanel(new BorderLayout(15, 0));
         header.setBackground(new Color(13, 17, 23));
         header.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, BORDE),
-            BorderFactory.createEmptyBorder(12, 20, 12, 20)
-        ));
+                BorderFactory.createMatteBorder(0, 0, 1, 0, BORDE),
+                BorderFactory.createEmptyBorder(12, 20, 12, 20)));
 
         // Logo + título
         JPanel leftPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
@@ -196,7 +200,8 @@ public class ServidorCBDC extends JFrame {
                 Image scaled = logo.getImage().getScaledInstance(50, 50, Image.SCALE_SMOOTH);
                 leftPanel.add(new JLabel(new ImageIcon(scaled)));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         JLabel titulo = new JLabel("Banco Central Europeo — CBDC");
         titulo.setFont(FUENTE_TITULO);
@@ -249,9 +254,8 @@ public class ServidorCBDC extends JFrame {
         JPanel tarjeta = new JPanel(new BorderLayout(0, 5));
         tarjeta.setBackground(PANEL);
         tarjeta.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(BORDE, 1, true),
-            BorderFactory.createEmptyBorder(12, 12, 12, 12)
-        ));
+                BorderFactory.createLineBorder(BORDE, 1, true),
+                BorderFactory.createEmptyBorder(12, 12, 12, 12)));
 
         JLabel lblTitulo = new JLabel(icono + " " + titulo);
         lblTitulo.setFont(new Font("Segoe UI", Font.PLAIN, 11));
@@ -387,9 +391,12 @@ public class ServidorCBDC extends JFrame {
     // ======================== TABLAS ========================
 
     private JPanel crearTablaCuentas() {
-        String[] cols = {"IBAN", "Titular", "DNI", "Saldo", "Interés", "Operativa"};
+        String[] cols = { "IBAN", "Titular", "DNI", "Saldo", "Interés", "Operativa" };
         modeloCuentas = new DefaultTableModel(cols, 0) {
-            @Override public boolean isCellEditable(int r, int c) { return false; }
+            @Override
+            public boolean isCellEditable(int r, int c) {
+                return false;
+            }
         };
         JTable tabla = new JTable(modeloCuentas);
         tabla.setFont(FUENTE);
@@ -426,9 +433,12 @@ public class ServidorCBDC extends JFrame {
     }
 
     private JPanel crearTablaTransacciones() {
-        String[] cols = {"ID", "Cuenta", "Tipo", "Importe", "Descripción", "Fecha"};
+        String[] cols = { "ID", "Cuenta", "Tipo", "Importe", "Descripción", "Fecha" };
         modeloTransacciones = new DefaultTableModel(cols, 0) {
-            @Override public boolean isCellEditable(int r, int c) { return false; }
+            @Override
+            public boolean isCellEditable(int r, int c) {
+                return false;
+            }
         };
         JTable tabla = new JTable(modeloTransacciones);
         tabla.setFont(FUENTE);
@@ -471,7 +481,8 @@ public class ServidorCBDC extends JFrame {
 
     private CuentaBancaria getCuentaSeleccionada() {
         int idx = comboCuentas.getSelectedIndex();
-        if (idx < 0 || idx >= bce.getCuentas().size()) return null;
+        if (idx < 0 || idx >= bce.getCuentas().size())
+            return null;
         return bce.getCuentas().get(idx);
     }
 
@@ -479,13 +490,14 @@ public class ServidorCBDC extends JFrame {
         try {
             double cantidad = parseInput(txtEmision);
             bce.emitirDineroTotal(cantidad);
-            // Registrar transacciones para cada cuenta
+            // Registrar transacciones y actualizar BD en batch
+            List<Transaccion> trans = new java.util.ArrayList<>();
             for (CuentaBancaria c : bce.getCuentas()) {
-                Transaccion t = new Transaccion(c.getNumeroIBAN(), TipoTransaccion.EMISION, cantidad,
-                    "Emisión de dinero por el BCE");
-                transaccionDAO.insertar(t);
-                cuentaDAO.actualizar(c);
+                trans.add(new Transaccion(c.getNumeroIBAN(), TipoTransaccion.EMISION, cantidad,
+                        "Emisión de dinero por el BCE"));
             }
+            transaccionDAO.insertarTodas(trans);
+            cuentaDAO.actualizarTodas(bce.getCuentas());
             actualizarDashboard();
             log("EMITIR", String.format("Emitido %.2f€ a %d cuentas", cantidad, bce.getCuentas().size()));
         } catch (Exception e) {
@@ -497,12 +509,13 @@ public class ServidorCBDC extends JFrame {
         try {
             double cantidad = parseInput(txtEmision);
             bce.eliminarDineroTotal(cantidad);
+            List<Transaccion> trans = new java.util.ArrayList<>();
             for (CuentaBancaria c : bce.getCuentas()) {
-                Transaccion t = new Transaccion(c.getNumeroIBAN(), TipoTransaccion.ELIMINACION, cantidad,
-                    "Eliminación de dinero por el BCE");
-                transaccionDAO.insertar(t);
-                cuentaDAO.actualizar(c);
+                trans.add(new Transaccion(c.getNumeroIBAN(), TipoTransaccion.ELIMINACION, cantidad,
+                        "Eliminación de dinero por el BCE"));
             }
+            transaccionDAO.insertarTodas(trans);
+            cuentaDAO.actualizarTodas(bce.getCuentas());
             actualizarDashboard();
             log("ELIMINAR", String.format("Eliminado %.2f€ de %d cuentas", cantidad, bce.getCuentas().size()));
         } catch (Exception e) {
@@ -514,12 +527,13 @@ public class ServidorCBDC extends JFrame {
         try {
             double interes = parseInput(txtInteres);
             bce.establecerTipoInteres(interes);
+            List<Transaccion> trans = new java.util.ArrayList<>();
             for (CuentaBancaria c : bce.getCuentas()) {
-                Transaccion t = new Transaccion(c.getNumeroIBAN(), TipoTransaccion.INTERES, interes,
-                    "Tipo de interés establecido: " + interes + "%");
-                transaccionDAO.insertar(t);
-                cuentaDAO.actualizar(c);
+                trans.add(new Transaccion(c.getNumeroIBAN(), TipoTransaccion.INTERES, interes,
+                        "Tipo de interés establecido: " + interes + "%"));
             }
+            transaccionDAO.insertarTodas(trans);
+            cuentaDAO.actualizarTodas(bce.getCuentas());
             actualizarDashboard();
             log("INTERÉS", String.format("Tipo de interés fijado a %.2f%%", interes));
         } catch (Exception e) {
@@ -532,17 +546,18 @@ public class ServidorCBDC extends JFrame {
         if (cuenta == null) {
             // Aplicar a todas
             bce.aplicarIRPFTotal();
+            List<Transaccion> trans = new java.util.ArrayList<>();
             for (CuentaBancaria c : bce.getCuentas()) {
-                Transaccion t = new Transaccion(c.getNumeroIBAN(), TipoTransaccion.IRPF, c.getIrpf(),
-                    String.format("IRPF: %.2f€ (%.2f%%)", c.getIrpf(), c.calcularPorcentajeIRPF()));
-                transaccionDAO.insertar(t);
-                cuentaDAO.actualizar(c);
+                trans.add(new Transaccion(c.getNumeroIBAN(), TipoTransaccion.IRPF, c.getIrpf(),
+                        String.format("IRPF: %.2f€ (%.2f%%)", c.getIrpf(), c.calcularPorcentajeIRPF())));
             }
+            transaccionDAO.insertarTodas(trans);
+            cuentaDAO.actualizarTodas(bce.getCuentas());
             log("IRPF", "IRPF aplicado a todas las cuentas");
         } else {
             bce.aplicarIRPFCuenta(cuenta);
             Transaccion t = new Transaccion(cuenta.getNumeroIBAN(), TipoTransaccion.IRPF, cuenta.getIrpf(),
-                String.format("IRPF: %.2f€ (%.2f%%)", cuenta.getIrpf(), cuenta.calcularPorcentajeIRPF()));
+                    String.format("IRPF: %.2f€ (%.2f%%)", cuenta.getIrpf(), cuenta.calcularPorcentajeIRPF()));
             transaccionDAO.insertar(t);
             cuentaDAO.actualizar(cuenta);
             log("IRPF", String.format("IRPF aplicado a %s: %.2f€", cuenta.getNombreTitular(), cuenta.getIrpf()));
@@ -554,9 +569,7 @@ public class ServidorCBDC extends JFrame {
         try {
             double limite = parseInput(txtCO2);
             bce.establecerLimiteHuellaTotal(limite);
-            for (CuentaBancaria c : bce.getCuentas()) {
-                cuentaDAO.actualizar(c);
-            }
+            cuentaDAO.actualizarTodas(bce.getCuentas());
             actualizarDashboard();
             log("CO₂", String.format("Límite de huella de carbono fijado a %.0f", limite));
         } catch (Exception e) {
@@ -567,15 +580,15 @@ public class ServidorCBDC extends JFrame {
     private void accionCaducidad() {
         try {
             String fechaStr = txtCaducidad.getText().trim();
-            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-            LocalDate fecha = LocalDate.parse(fechaStr, fmt);
+            LocalDate fecha = LocalDate.parse(fechaStr, FMT_FECHA);
             bce.establecerCaducidadTotal(fecha);
+            List<Transaccion> trans = new java.util.ArrayList<>();
             for (CuentaBancaria c : bce.getCuentas()) {
-                Transaccion t = new Transaccion(c.getNumeroIBAN(), TipoTransaccion.CADUCIDAD, 0,
-                    "Caducidad establecida: " + fechaStr);
-                transaccionDAO.insertar(t);
-                cuentaDAO.actualizar(c);
+                trans.add(new Transaccion(c.getNumeroIBAN(), TipoTransaccion.CADUCIDAD, 0,
+                        "Caducidad establecida: " + fechaStr));
             }
+            transaccionDAO.insertarTodas(trans);
+            cuentaDAO.actualizarTodas(bce.getCuentas());
             actualizarDashboard();
             log("CADUCIDAD", "Caducidad del dinero fijada a " + fechaStr);
         } catch (Exception e) {
@@ -585,17 +598,19 @@ public class ServidorCBDC extends JFrame {
 
     private void accionPrestar() {
         CuentaBancaria cuenta = getCuentaSeleccionada();
-        if (cuenta == null) { mostrarError("Selecciona una cuenta"); return; }
+        if (cuenta == null) {
+            mostrarError("Selecciona una cuenta");
+            return;
+        }
         try {
             double cantidad = parseInput(txtPrestamo);
             String fechaStr = txtFechaEntrega.getText().trim();
-            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-            LocalDate fecha = LocalDate.parse(fechaStr, fmt);
+            LocalDate fecha = LocalDate.parse(fechaStr, FMT_FECHA);
 
             double prestado = bce.prestarDinero(cuenta, cantidad, fecha);
             if (prestado > 0) {
                 Transaccion t = new Transaccion(cuenta.getNumeroIBAN(), TipoTransaccion.PRESTAMO, prestado,
-                    "Préstamo concedido. Entrega: " + fechaStr);
+                        "Préstamo concedido. Entrega: " + fechaStr);
                 transaccionDAO.insertar(t);
                 cuentaDAO.actualizar(cuenta);
                 actualizarDashboard();
@@ -610,17 +625,19 @@ public class ServidorCBDC extends JFrame {
 
     private void accionDevolver() {
         CuentaBancaria cuenta = getCuentaSeleccionada();
-        if (cuenta == null) { mostrarError("Selecciona una cuenta"); return; }
+        if (cuenta == null) {
+            mostrarError("Selecciona una cuenta");
+            return;
+        }
         try {
             double cantidad = parseInput(txtPrestamo);
             String fechaStr = txtFechaEntrega.getText().trim();
-            DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-            LocalDate fecha = LocalDate.parse(fechaStr, fmt);
+            LocalDate fecha = LocalDate.parse(fechaStr, FMT_FECHA);
 
             double devuelto = bce.recuperarPrestamo(cuenta, cantidad, fecha);
             if (devuelto > 0) {
                 Transaccion t = new Transaccion(cuenta.getNumeroIBAN(), TipoTransaccion.DEVOLUCION, devuelto,
-                    String.format("Devolución de préstamo (%.2f€ + intereses)", cantidad));
+                        String.format("Devolución de préstamo (%.2f€ + intereses)", cantidad));
                 transaccionDAO.insertar(t);
                 cuentaDAO.actualizar(cuenta);
                 actualizarDashboard();
@@ -638,9 +655,7 @@ public class ServidorCBDC extends JFrame {
         if (cuenta == null) {
             // Aplicar a todas
             bce.cambiarOperatividadTotal(operativa);
-            for (CuentaBancaria c : bce.getCuentas()) {
-                cuentaDAO.actualizar(c);
-            }
+            cuentaDAO.actualizarTodas(bce.getCuentas());
             log("OPERATIVIDAD", "Todas las cuentas: " + (operativa ? "OPERATIVA" : "NO OPERATIVA"));
         } else {
             bce.cambiarOperatividad(cuenta, operativa);
@@ -652,14 +667,17 @@ public class ServidorCBDC extends JFrame {
 
     private void crearNuevaCuenta() {
         String nombre = JOptionPane.showInputDialog(this, "Nombre del titular:");
-        if (nombre == null || nombre.trim().isEmpty()) return;
+        if (nombre == null || nombre.trim().isEmpty())
+            return;
 
         String sexoStr = JOptionPane.showInputDialog(this, "Sexo (h/m):");
-        if (sexoStr == null) return;
+        if (sexoStr == null)
+            return;
         char sexo = sexoStr.trim().isEmpty() ? 'h' : sexoStr.trim().charAt(0);
 
         String saldoStr = JOptionPane.showInputDialog(this, "Saldo inicial:");
-        if (saldoStr == null) return;
+        if (saldoStr == null)
+            return;
 
         try {
             double saldo = Double.parseDouble(saldoStr.replace(",", "."));
@@ -668,7 +686,7 @@ public class ServidorCBDC extends JFrame {
             cuentaDAO.insertar(cuenta);
 
             Transaccion t = new Transaccion(cuenta.getNumeroIBAN(), TipoTransaccion.DEPOSITO, saldo,
-                "Cuenta creada con saldo inicial");
+                    "Cuenta creada con saldo inicial");
             transaccionDAO.insertar(t);
 
             actualizarDashboard();
@@ -680,8 +698,8 @@ public class ServidorCBDC extends JFrame {
 
     private void eliminarCuenta(String iban) {
         int conf = JOptionPane.showConfirmDialog(this,
-            "¿Seguro que quieres eliminar la cuenta " + iban + "?",
-            "Confirmar eliminación", JOptionPane.YES_NO_OPTION);
+                "¿Seguro que quieres eliminar la cuenta " + iban + "?",
+                "Confirmar eliminación", JOptionPane.YES_NO_OPTION);
         if (conf == JOptionPane.YES_OPTION) {
             CuentaBancaria cuenta = bce.buscarPorIBAN(iban);
             if (cuenta != null) {
@@ -713,16 +731,17 @@ public class ServidorCBDC extends JFrame {
     }
 
     private void actualizarTablaCuentas() {
-        if (modeloCuentas == null) return;
+        if (modeloCuentas == null)
+            return;
         modeloCuentas.setRowCount(0);
         for (CuentaBancaria c : bce.getCuentas()) {
-            modeloCuentas.addRow(new Object[]{
-                c.getNumeroIBAN(),
-                c.getNombreTitular(),
-                c.getDni(),
-                String.format("%.2f €", c.getSaldo()),
-                String.format("%.2f%%", c.getTipoInteres()),
-                c.isOperativa() ? "✅ SÍ" : "❌ NO"
+            modeloCuentas.addRow(new Object[] {
+                    c.getNumeroIBAN(),
+                    c.getNombreTitular(),
+                    c.getDni(),
+                    String.format("%.2f €", c.getSaldo()),
+                    String.format("%.2f%%", c.getTipoInteres()),
+                    c.isOperativa() ? "✅ SÍ" : "❌ NO"
             });
         }
     }
@@ -731,13 +750,13 @@ public class ServidorCBDC extends JFrame {
         modeloTransacciones.setRowCount(0);
         List<Transaccion> trans = transaccionDAO.listarTodas();
         for (Transaccion t : trans) {
-            modeloTransacciones.addRow(new Object[]{
-                t.getId(),
-                t.getCuentaIban(),
-                t.getTipo().getDescripcion(),
-                String.format("%.2f €", t.getImporte()),
-                t.getDescripcion(),
-                t.getFechaFormateada()
+            modeloTransacciones.addRow(new Object[] {
+                    t.getId(),
+                    t.getCuentaIban(),
+                    t.getTipo().getDescripcion(),
+                    String.format("%.2f €", t.getImporte()),
+                    t.getDescripcion(),
+                    t.getFechaFormateada()
             });
         }
     }
@@ -745,7 +764,7 @@ public class ServidorCBDC extends JFrame {
     // ======================== SERVIDOR TCP ========================
 
     private void iniciarServidor() {
-        threadPool = Executors.newCachedThreadPool();
+        threadPool = Executors.newFixedThreadPool(MAX_HILOS_CLIENTES);
         servidorActivo = true;
 
         Thread serverThread = new Thread(() -> {
@@ -770,7 +789,7 @@ public class ServidorCBDC extends JFrame {
 
     private void manejarCliente(Socket socket) {
         try (BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-             PrintWriter out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream()), true)) {
+                PrintWriter out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream()), true)) {
 
             String linea;
             while ((linea = in.readLine()) != null) {
@@ -782,92 +801,119 @@ public class ServidorCBDC extends JFrame {
             log("DESCONEXIÓN", "Cliente desconectado: " + socket.getRemoteSocketAddress());
         } finally {
             clientesConectados.remove(socket);
-            try { socket.close(); } catch (IOException ignored) {}
+            try {
+                socket.close();
+            } catch (IOException ignored) {
+            }
         }
     }
 
+    /**
+     * Procesa mensajes de clientes. Sincronizado sobre bce para evitar
+     * race conditions entre múltiples hilos del thread pool.
+     */
     private Mensaje procesarMensaje(Mensaje peticion) {
         String accion = peticion.getAccion();
         try {
-            return switch (accion) {
-                case Protocolo.REGISTRAR -> {
-                    // Cliente se registra con datos de su cuenta
-                    CuentaBancaria datos = gson.fromJson(peticion.getDatos(), CuentaBancaria.class);
-                    CuentaBancaria nueva = new CuentaBancaria(datos.getNombreTitular(), datos.getSexo(), datos.getSaldo());
-                    bce.crearCuenta(nueva);
-                    cuentaDAO.insertar(nueva);
-                    SwingUtilities.invokeLater(this::actualizarDashboard);
-                    log("REGISTRO", "Nuevo cliente: " + nueva.getNombreTitular());
-                    yield Mensaje.exito(accion, gson.toJson(nueva));
-                }
-                case Protocolo.CONSULTAR_SALDO -> {
-                    String iban = peticion.getDatos();
-                    CuentaBancaria c = bce.buscarPorIBAN(iban);
-                    yield c != null ? Mensaje.exito(accion, gson.toJson(c)) : Mensaje.error(accion, "Cuenta no encontrada");
-                }
-                case Protocolo.CONSULTAR_TRANSACCIONES -> {
-                    String iban2 = peticion.getDatos();
-                    List<Transaccion> trans = transaccionDAO.listarPorCuenta(iban2);
-                    yield Mensaje.exito(accion, gson.toJson(trans));
-                }
-                case Protocolo.SINCRONIZAR -> {
-                    String iban3 = peticion.getDatos();
-                    CuentaBancaria c3 = bce.buscarPorIBAN(iban3);
-                    yield c3 != null ? Mensaje.exito(accion, gson.toJson(c3)) : Mensaje.error(accion, "Cuenta no encontrada");
-                }
-                case Protocolo.DEPOSITAR -> {
-                    var dataDep = com.google.gson.JsonParser.parseString(peticion.getDatos()).getAsJsonObject();
-                    String ibanDep = dataDep.get("iban").getAsString();
-                    double cantDep = dataDep.get("cantidad").getAsDouble();
-                    CuentaBancaria cDep = bce.buscarPorIBAN(ibanDep);
-                    if (cDep == null) yield Mensaje.error(accion, "Cuenta no encontrada");
-                    cDep.depositar(cantDep);
-                    cuentaDAO.actualizar(cDep);
-                    Transaccion tDep = new Transaccion(ibanDep, TipoTransaccion.DEPOSITO, cantDep, "Ingreso desde cliente");
-                    transaccionDAO.insertar(tDep);
-                    SwingUtilities.invokeLater(this::actualizarDashboard);
-                    log("DEPÓSITO", String.format("%.2f€ → %s", cantDep, cDep.getNombreTitular()));
-                    yield Mensaje.exito(accion, gson.toJson(cDep));
-                }
-                case Protocolo.RETIRAR -> {
-                    var dataRet = com.google.gson.JsonParser.parseString(peticion.getDatos()).getAsJsonObject();
-                    String ibanRet = dataRet.get("iban").getAsString();
-                    double cantRet = dataRet.get("cantidad").getAsDouble();
-                    CuentaBancaria cRet = bce.buscarPorIBAN(ibanRet);
-                    if (cRet == null) yield Mensaje.error(accion, "Cuenta no encontrada");
-                    if (!cRet.isOperativa()) yield Mensaje.error(accion, "Cuenta no operativa");
-                    if (!cRet.validarRetiro(cantRet)) yield Mensaje.error(accion, "Saldo insuficiente");
-                    cRet.retirar(cantRet);
-                    cuentaDAO.actualizar(cRet);
-                    Transaccion tRet = new Transaccion(ibanRet, TipoTransaccion.RETIRO, cantRet, "Retiro desde cliente");
-                    transaccionDAO.insertar(tRet);
-                    SwingUtilities.invokeLater(this::actualizarDashboard);
-                    log("RETIRO", String.format("%.2f€ ← %s", cantRet, cRet.getNombreTitular()));
-                    yield Mensaje.exito(accion, gson.toJson(cRet));
-                }
-                case Protocolo.COMPRAR -> {
-                    var dataCom = com.google.gson.JsonParser.parseString(peticion.getDatos()).getAsJsonObject();
-                    String ibanCom = dataCom.get("iban").getAsString();
-                    String nombreProd = dataCom.get("nombreProducto").getAsString();
-                    double precioProd = dataCom.get("precio").getAsDouble();
-                    double huellaProd = dataCom.get("huellaCarbono").getAsDouble();
-                    CuentaBancaria cCom = bce.buscarPorIBAN(ibanCom);
-                    if (cCom == null) yield Mensaje.error(accion, "Cuenta no encontrada");
-                    Producto prod = new Producto(precioProd, huellaProd, nombreProd);
-                    try {
-                        cCom.realizarCompra(prod);
-                        cuentaDAO.actualizar(cCom);
-                        Transaccion tCom = new Transaccion(ibanCom, TipoTransaccion.COMPRA, precioProd, "Compra: " + nombreProd);
-                        transaccionDAO.insertar(tCom);
+            synchronized (bce) {
+                return switch (accion) {
+                    case Protocolo.REGISTRAR -> {
+                        CuentaBancaria datos = gson.fromJson(peticion.getDatos(), CuentaBancaria.class);
+                        CuentaBancaria nueva = new CuentaBancaria(datos.getNombreTitular(), datos.getSexo(),
+                                datos.getSaldo());
+                        bce.crearCuenta(nueva);
+                        cuentaDAO.insertar(nueva);
                         SwingUtilities.invokeLater(this::actualizarDashboard);
-                        log("COMPRA", String.format("%s compró %s (%.2f€)", cCom.getNombreTitular(), nombreProd, precioProd));
-                        yield Mensaje.exito(accion, gson.toJson(cCom));
-                    } catch (IllegalStateException ex) {
-                        yield Mensaje.error(accion, ex.getMessage());
+                        log("REGISTRO", "Nuevo cliente: " + nueva.getNombreTitular());
+                        yield Mensaje.exito(accion, gson.toJson(nueva));
                     }
-                }
-                default -> Mensaje.error(accion, "Acción desconocida: " + accion);
-            };
+                    case Protocolo.CONSULTAR_SALDO -> {
+                        String iban = peticion.getDatos();
+                        CuentaBancaria c = bce.buscarPorIBAN(iban);
+                        yield c != null ? Mensaje.exito(accion, gson.toJson(c))
+                                : Mensaje.error(accion, "Cuenta no encontrada");
+                    }
+                    case Protocolo.CONSULTAR_TRANSACCIONES -> {
+                        String iban2 = peticion.getDatos();
+                        List<Transaccion> trans = transaccionDAO.listarPorCuenta(iban2);
+                        yield Mensaje.exito(accion, gson.toJson(trans));
+                    }
+                    case Protocolo.SINCRONIZAR -> {
+                        String iban3 = peticion.getDatos();
+                        CuentaBancaria c3 = bce.buscarPorIBAN(iban3);
+                        yield c3 != null ? Mensaje.exito(accion, gson.toJson(c3))
+                                : Mensaje.error(accion, "Cuenta no encontrada");
+                    }
+                    case Protocolo.DEPOSITAR -> {
+                        var dataDep = com.google.gson.JsonParser.parseString(peticion.getDatos()).getAsJsonObject();
+                        String ibanDep = dataDep.get("iban").getAsString();
+                        double cantDep = dataDep.get("cantidad").getAsDouble();
+                        CuentaBancaria cDep = bce.buscarPorIBAN(ibanDep);
+                        if (cDep == null) {
+                            yield Mensaje.error(accion, "Cuenta no encontrada");
+                        } else {
+                            cDep.depositar(cantDep);
+                            cuentaDAO.actualizar(cDep);
+                            Transaccion tDep = new Transaccion(ibanDep, TipoTransaccion.DEPOSITO, cantDep,
+                                    "Ingreso desde cliente");
+                            transaccionDAO.insertar(tDep);
+                            SwingUtilities.invokeLater(this::actualizarDashboard);
+                            log("DEPÓSITO", String.format("%.2f€ → %s", cantDep, cDep.getNombreTitular()));
+                            yield Mensaje.exito(accion, gson.toJson(cDep));
+                        }
+                    }
+                    case Protocolo.RETIRAR -> {
+                        var dataRet = com.google.gson.JsonParser.parseString(peticion.getDatos()).getAsJsonObject();
+                        String ibanRet = dataRet.get("iban").getAsString();
+                        double cantRet = dataRet.get("cantidad").getAsDouble();
+                        CuentaBancaria cRet = bce.buscarPorIBAN(ibanRet);
+                        if (cRet == null) {
+                            yield Mensaje.error(accion, "Cuenta no encontrada");
+                        } else if (!cRet.isOperativa()) {
+                            yield Mensaje.error(accion, "Cuenta no operativa");
+                        } else if (!cRet.validarRetiro(cantRet)) {
+                            yield Mensaje.error(accion, "Saldo insuficiente");
+                        } else {
+                            cRet.retirar(cantRet);
+                            cuentaDAO.actualizar(cRet);
+                            Transaccion tRet = new Transaccion(ibanRet, TipoTransaccion.RETIRO, cantRet,
+                                    "Retiro desde cliente");
+                            transaccionDAO.insertar(tRet);
+                            SwingUtilities.invokeLater(this::actualizarDashboard);
+                            log("RETIRO", String.format("%.2f€ ← %s", cantRet, cRet.getNombreTitular()));
+                            yield Mensaje.exito(accion, gson.toJson(cRet));
+                        }
+                    }
+                    case Protocolo.COMPRAR -> {
+                        var dataCom = com.google.gson.JsonParser.parseString(peticion.getDatos()).getAsJsonObject();
+                        String ibanCom = dataCom.get("iban").getAsString();
+                        String nombreProd = dataCom.get("nombreProducto").getAsString();
+                        double precioProd = dataCom.get("precio").getAsDouble();
+                        double huellaProd = dataCom.get("huellaCarbono").getAsDouble();
+                        CuentaBancaria cCom = bce.buscarPorIBAN(ibanCom);
+                        if (cCom == null) {
+                            yield Mensaje.error(accion, "Cuenta no encontrada");
+                        } else {
+                            try {
+                                Producto prod = new Producto(precioProd, huellaProd, nombreProd);
+                                cCom.realizarCompra(prod);
+                                cuentaDAO.actualizar(cCom);
+                                Transaccion tCom = new Transaccion(ibanCom, TipoTransaccion.COMPRA, precioProd,
+                                        "Compra: " + nombreProd);
+                                transaccionDAO.insertar(tCom);
+                                SwingUtilities.invokeLater(this::actualizarDashboard);
+                                log("COMPRA",
+                                        String.format("%s compró %s (%.2f€)", cCom.getNombreTitular(), nombreProd,
+                                                precioProd));
+                                yield Mensaje.exito(accion, gson.toJson(cCom));
+                            } catch (IllegalStateException ex) {
+                                yield Mensaje.error(accion, ex.getMessage());
+                            }
+                        }
+                    }
+                    default -> Mensaje.error(accion, "Acción desconocida: " + accion);
+                };
+            }
         } catch (Exception e) {
             return Mensaje.error(accion, "Error: " + e.getMessage());
         }
@@ -876,12 +922,18 @@ public class ServidorCBDC extends JFrame {
     private void detenerServidor() {
         servidorActivo = false;
         try {
-            if (serverSocket != null) serverSocket.close();
+            if (serverSocket != null)
+                serverSocket.close();
             for (Socket s : clientesConectados) {
-                try { s.close(); } catch (IOException ignored) {}
+                try {
+                    s.close();
+                } catch (IOException ignored) {
+                }
             }
-            if (threadPool != null) threadPool.shutdownNow();
-        } catch (IOException ignored) {}
+            if (threadPool != null)
+                threadPool.shutdownNow();
+        } catch (IOException ignored) {
+        }
     }
 
     // ======================== UTILIDADES UI ========================
@@ -891,9 +943,8 @@ public class ServidorCBDC extends JFrame {
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBackground(PANEL);
         panel.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(BORDE, 1, true),
-            BorderFactory.createEmptyBorder(10, 12, 10, 12)
-        ));
+                BorderFactory.createLineBorder(BORDE, 1, true),
+                BorderFactory.createEmptyBorder(10, 12, 10, 12)));
         panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 200));
 
         JLabel lbl = new JLabel(titulo);
@@ -926,10 +977,14 @@ public class ServidorCBDC extends JFrame {
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.addMouseListener(new MouseAdapter() {
             Color original = color;
-            @Override public void mouseEntered(MouseEvent e) {
+
+            @Override
+            public void mouseEntered(MouseEvent e) {
                 btn.setBackground(original.brighter());
             }
-            @Override public void mouseExited(MouseEvent e) {
+
+            @Override
+            public void mouseExited(MouseEvent e) {
                 btn.setBackground(original);
             }
         });
@@ -938,7 +993,8 @@ public class ServidorCBDC extends JFrame {
 
     private double parseInput(JTextField tf) {
         String text = tf.getText().trim().replace(",", ".");
-        if (text.isEmpty()) throw new NumberFormatException("Campo vacío");
+        if (text.isEmpty())
+            throw new NumberFormatException("Campo vacío");
         return Double.parseDouble(text);
     }
 

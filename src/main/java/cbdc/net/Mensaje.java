@@ -7,10 +7,11 @@ public class Mensaje {
 
     private String accion;
     private boolean exito;
-    private String datos;     // JSON serializado del payload
+    private String datos; // JSON serializado del payload
     private String error;
 
-    public Mensaje() {}
+    public Mensaje() {
+    }
 
     public Mensaje(String accion) {
         this.accion = accion;
@@ -30,16 +31,45 @@ public class Mensaje {
         return m;
     }
 
+    /**
+     * Crea una petición con acción y datos (helper para reducir boilerplate).
+     */
+    public static Mensaje peticion(String accion, String datos) {
+        Mensaje m = new Mensaje(accion);
+        m.datos = datos;
+        return m;
+    }
+
     // Getters y Setters
-    public String getAccion() { return accion; }
-    public void setAccion(String accion) { this.accion = accion; }
+    public String getAccion() {
+        return accion;
+    }
 
-    public boolean isExito() { return exito; }
-    public void setExito(boolean exito) { this.exito = exito; }
+    public void setAccion(String accion) {
+        this.accion = accion;
+    }
 
-    public String getDatos() { return datos; }
-    public void setDatos(String datos) { this.datos = datos; }
+    public boolean isExito() {
+        return exito;
+    }
 
-    public String getError() { return error; }
-    public void setError(String error) { this.error = error; }
+    public void setExito(boolean exito) {
+        this.exito = exito;
+    }
+
+    public String getDatos() {
+        return datos;
+    }
+
+    public void setDatos(String datos) {
+        this.datos = datos;
+    }
+
+    public String getError() {
+        return error;
+    }
+
+    public void setError(String error) {
+        this.error = error;
+    }
 }

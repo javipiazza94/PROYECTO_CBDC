@@ -18,7 +18,8 @@ import java.util.List;
 
 /**
  * Cliente CBDC — Interfaz de cuenta bancaria.
- * Se conecta al servidor BCE por TCP/JSON. Toda la lógica reside en el servidor.
+ * Se conecta al servidor BCE por TCP/JSON. Toda la lógica reside en el
+ * servidor.
  */
 public class ClienteCBDC extends JFrame {
 
@@ -67,7 +68,8 @@ public class ClienteCBDC extends JFrame {
     public ClienteCBDC() {
         // Pedir datos de la cuenta
         String[] datos = pedirDatosCuenta();
-        if (datos == null) System.exit(0);
+        if (datos == null)
+            System.exit(0);
 
         String nombre = datos[0];
         char sexo = datos[1].charAt(0);
@@ -80,14 +82,14 @@ public class ClienteCBDC extends JFrame {
             cuenta = registrarEnServidor(nombre, sexo, saldo);
             if (cuenta == null) {
                 JOptionPane.showMessageDialog(null,
-                    "Error al registrar la cuenta en el servidor.",
-                    "Error", JOptionPane.ERROR_MESSAGE);
+                        "Error al registrar la cuenta en el servidor.",
+                        "Error", JOptionPane.ERROR_MESSAGE);
                 System.exit(1);
             }
         } else {
             JOptionPane.showMessageDialog(null,
-                "No se pudo conectar al servidor BCE.\nAsegúrate de que el servidor está arrancado primero.",
-                "Error de conexión", JOptionPane.ERROR_MESSAGE);
+                    "No se pudo conectar al servidor BCE.\nAsegúrate de que el servidor está arrancado primero.",
+                    "Error de conexión", JOptionPane.ERROR_MESSAGE);
             System.exit(1);
         }
 
@@ -103,26 +105,29 @@ public class ClienteCBDC extends JFrame {
         while (true) {
             try {
                 String nombre = JOptionPane.showInputDialog(null,
-                    "Introduce el nombre del beneficiario:",
-                    "Nueva Cuenta CBDC", JOptionPane.QUESTION_MESSAGE);
-                if (nombre == null || nombre.trim().isEmpty()) return null;
+                        "Introduce el nombre del beneficiario:",
+                        "Nueva Cuenta CBDC", JOptionPane.QUESTION_MESSAGE);
+                if (nombre == null || nombre.trim().isEmpty())
+                    return null;
 
                 String sexoStr = JOptionPane.showInputDialog(null,
-                    "Sexo del beneficiario (h/m):",
-                    "Nueva Cuenta CBDC", JOptionPane.QUESTION_MESSAGE);
-                if (sexoStr == null) return null;
+                        "Sexo del beneficiario (h/m):",
+                        "Nueva Cuenta CBDC", JOptionPane.QUESTION_MESSAGE);
+                if (sexoStr == null)
+                    return null;
                 char sexo = sexoStr.trim().isEmpty() ? 'h' : sexoStr.trim().charAt(0);
 
                 String saldoStr = JOptionPane.showInputDialog(null,
-                    "Saldo inicial de la cuenta:",
-                    "Nueva Cuenta CBDC", JOptionPane.QUESTION_MESSAGE);
-                if (saldoStr == null) return null;
-                Double.parseDouble(saldoStr.replace(",", "."));  // validar
+                        "Saldo inicial de la cuenta:",
+                        "Nueva Cuenta CBDC", JOptionPane.QUESTION_MESSAGE);
+                if (saldoStr == null)
+                    return null;
+                Double.parseDouble(saldoStr.replace(",", ".")); // validar
 
-                return new String[]{nombre.trim(), String.valueOf(sexo), saldoStr.replace(",", ".")};
+                return new String[] { nombre.trim(), String.valueOf(sexo), saldoStr.replace(",", ".") };
             } catch (NumberFormatException e) {
                 JOptionPane.showMessageDialog(null, "Datos inválidos. Inténtalo de nuevo.",
-                    "Error", JOptionPane.WARNING_MESSAGE);
+                        "Error", JOptionPane.WARNING_MESSAGE);
             }
         }
     }
@@ -169,23 +174,29 @@ public class ClienteCBDC extends JFrame {
         return null;
     }
 
+    private final Object socketLock = new Object();
+
     private Mensaje enviarPeticion(Mensaje peticion) {
-        if (!conectado) return Mensaje.error(peticion.getAccion(), "No conectado");
-        try {
-            out.println(gson.toJson(peticion));
-            String respuestaStr = in.readLine();
-            if (respuestaStr != null) {
-                return gson.fromJson(respuestaStr, Mensaje.class);
+        if (!conectado)
+            return Mensaje.error(peticion.getAccion(), "No conectado");
+        synchronized (socketLock) {
+            try {
+                out.println(gson.toJson(peticion));
+                String respuestaStr = in.readLine();
+                if (respuestaStr != null) {
+                    return gson.fromJson(respuestaStr, Mensaje.class);
+                }
+            } catch (IOException e) {
+                conectado = false;
+                System.err.println("[CLIENTE] Error comunicación: " + e.getMessage());
             }
-        } catch (IOException e) {
-            conectado = false;
-            System.err.println("[CLIENTE] Error comunicación: " + e.getMessage());
         }
         return Mensaje.error(peticion.getAccion(), "Sin respuesta");
     }
 
     private void sincronizarConServidor() {
-        if (!conectado) return;
+        if (!conectado)
+            return;
         Mensaje peticion = new Mensaje(Protocolo.SINCRONIZAR);
         peticion.setDatos(cuenta.getNumeroIBAN());
         Mensaje resp = enviarPeticion(peticion);
@@ -204,10 +215,20 @@ public class ClienteCBDC extends JFrame {
 
     private void iniciarSincronizacionPeriodica() {
         Thread syncThread = new Thread(() -> {
-            while (conectado) {
+            while (true) {
                 try {
                     Thread.sleep(5000); // Cada 5 segundos
-                    sincronizarConServidor();
+                    if (!conectado) {
+                        // Intentar reconectar
+                        System.out.println("[CLIENTE] Intentando reconectar...");
+                        conectarAlServidor();
+                        if (conectado) {
+                            System.out.println("[CLIENTE] Reconectado exitosamente");
+                        }
+                    }
+                    if (conectado) {
+                        sincronizarConServidor();
+                    }
                 } catch (InterruptedException e) {
                     break;
                 }
@@ -219,7 +240,11 @@ public class ClienteCBDC extends JFrame {
 
     private void desconectar() {
         conectado = false;
-        try { if (socket != null) socket.close(); } catch (IOException ignored) {}
+        try {
+            if (socket != null)
+                socket.close();
+        } catch (IOException ignored) {
+        }
     }
 
     // ======================== FRAME ========================
@@ -234,11 +259,14 @@ public class ClienteCBDC extends JFrame {
 
         try {
             var iconUrl = getClass().getResource("/images/euro.png");
-            if (iconUrl != null) setIconImage(new ImageIcon(iconUrl).getImage());
-        } catch (Exception ignored) {}
+            if (iconUrl != null)
+                setIconImage(new ImageIcon(iconUrl).getImage());
+        } catch (Exception ignored) {
+        }
 
         addWindowListener(new WindowAdapter() {
-            @Override public void windowClosing(WindowEvent e) {
+            @Override
+            public void windowClosing(WindowEvent e) {
                 desconectar();
             }
         });
@@ -346,9 +374,8 @@ public class ClienteCBDC extends JFrame {
         JPanel header = new JPanel(new BorderLayout(15, 0));
         header.setBackground(new Color(13, 17, 23));
         header.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createMatteBorder(0, 0, 1, 0, BORDE),
-            BorderFactory.createEmptyBorder(12, 20, 12, 20)
-        ));
+                BorderFactory.createMatteBorder(0, 0, 1, 0, BORDE),
+                BorderFactory.createEmptyBorder(12, 20, 12, 20)));
 
         JPanel leftPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         leftPanel.setOpaque(false);
@@ -360,7 +387,8 @@ public class ClienteCBDC extends JFrame {
                 Image scaled = logo.getImage().getScaledInstance(60, 40, Image.SCALE_SMOOTH);
                 leftPanel.add(new JLabel(new ImageIcon(scaled)));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         JLabel titulo = new JLabel("Cuenta Bancaria CBDC");
         titulo.setFont(FUENTE_TITULO);
@@ -377,9 +405,12 @@ public class ClienteCBDC extends JFrame {
     }
 
     private JPanel crearTablaTransacciones() {
-        String[] cols = {"Tipo", "Importe", "Descripción", "Fecha"};
+        String[] cols = { "Tipo", "Importe", "Descripción", "Fecha" };
         modeloTransacciones = new DefaultTableModel(cols, 0) {
-            @Override public boolean isCellEditable(int r, int c) { return false; }
+            @Override
+            public boolean isCellEditable(int r, int c) {
+                return false;
+            }
         };
 
         JTable tabla = new JTable(modeloTransacciones);
@@ -452,11 +483,14 @@ public class ClienteCBDC extends JFrame {
     private void accionComprar() {
         try {
             String nombre = JOptionPane.showInputDialog(this, "Nombre del producto:");
-            if (nombre == null) return;
+            if (nombre == null)
+                return;
             String huellaStr = JOptionPane.showInputDialog(this, "Huella de carbono:");
-            if (huellaStr == null) return;
+            if (huellaStr == null)
+                return;
             String precioStr = JOptionPane.showInputDialog(this, "Importe total:");
-            if (precioStr == null) return;
+            if (precioStr == null)
+                return;
 
             double huella = Double.parseDouble(huellaStr.replace(",", "."));
             double precio = Double.parseDouble(precioStr.replace(",", "."));
@@ -478,7 +512,8 @@ public class ClienteCBDC extends JFrame {
     // ======================== ACTUALIZACIÓN UI ========================
 
     private void actualizarUI() {
-        if (cuenta == null) return;
+        if (cuenta == null)
+            return;
         lblSaldo.setText(String.format("%.2f €", cuenta.getSaldo()));
         lblSaldo.setForeground(cuenta.getSaldo() >= 0 ? ORO : ROJO);
         lblInteres.setText(String.format("%.2f%%", cuenta.getTipoInteres()));
@@ -498,15 +533,16 @@ public class ClienteCBDC extends JFrame {
         Mensaje resp = enviarPeticion(pet);
         if (resp.isExito() && resp.getDatos() != null) {
             List<Transaccion> trans = gson.fromJson(resp.getDatos(),
-                new TypeToken<ArrayList<Transaccion>>(){}.getType());
+                    new TypeToken<ArrayList<Transaccion>>() {
+                    }.getType());
             modeloTransacciones.setRowCount(0);
             if (trans != null) {
                 for (Transaccion t : trans) {
-                    modeloTransacciones.addRow(new Object[]{
-                        t.getTipo().getDescripcion(),
-                        String.format("%.2f €", t.getImporte()),
-                        t.getDescripcion(),
-                        t.getFechaFormateada()
+                    modeloTransacciones.addRow(new Object[] {
+                            t.getTipo().getDescripcion(),
+                            String.format("%.2f €", t.getImporte()),
+                            t.getDescripcion(),
+                            t.getFechaFormateada()
                     });
                 }
             }
@@ -520,9 +556,8 @@ public class ClienteCBDC extends JFrame {
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBackground(PANEL);
         panel.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(BORDE, 1, true),
-            BorderFactory.createEmptyBorder(10, 12, 10, 12)
-        ));
+                BorderFactory.createLineBorder(BORDE, 1, true),
+                BorderFactory.createEmptyBorder(10, 12, 10, 12)));
         panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 500));
         if (!titulo.isEmpty()) {
             JLabel lbl = new JLabel(titulo);
@@ -572,15 +607,24 @@ public class ClienteCBDC extends JFrame {
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.addMouseListener(new MouseAdapter() {
             Color orig = color;
-            @Override public void mouseEntered(MouseEvent e) { btn.setBackground(orig.brighter()); }
-            @Override public void mouseExited(MouseEvent e) { btn.setBackground(orig); }
+
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                btn.setBackground(orig.brighter());
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                btn.setBackground(orig);
+            }
         });
         return btn;
     }
 
     private double parseInput(JTextField tf) {
         String text = tf.getText().trim().replace(",", ".");
-        if (text.isEmpty()) throw new NumberFormatException("Campo vacío");
+        if (text.isEmpty())
+            throw new NumberFormatException("Campo vacío");
         return Double.parseDouble(text);
     }
 
@@ -594,7 +638,11 @@ public class ClienteCBDC extends JFrame {
     static class OpDatos {
         String iban;
         double cantidad;
-        OpDatos(String iban, double cantidad) { this.iban = iban; this.cantidad = cantidad; }
+
+        OpDatos(String iban, double cantidad) {
+            this.iban = iban;
+            this.cantidad = cantidad;
+        }
     }
 
     /** Datos de compra */
@@ -603,8 +651,12 @@ public class ClienteCBDC extends JFrame {
         String nombreProducto;
         double precio;
         double huellaCarbono;
+
         CompraDatos(String iban, String nombre, double precio, double huella) {
-            this.iban = iban; this.nombreProducto = nombre; this.precio = precio; this.huellaCarbono = huella;
+            this.iban = iban;
+            this.nombreProducto = nombre;
+            this.precio = precio;
+            this.huellaCarbono = huella;
         }
     }
 }

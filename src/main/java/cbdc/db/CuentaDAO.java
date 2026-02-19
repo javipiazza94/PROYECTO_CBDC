@@ -19,11 +19,11 @@ public class CuentaDAO {
 
     public void insertar(CuentaBancaria cuenta) {
         String sql = """
-            INSERT OR REPLACE INTO cuentas
-            (iban, numero_cuenta, nombre_titular, dni, sexo, saldo, irpf, tipo_interes,
-             limite_huella_carbono, operativa, comunitario, es_prestado, caducidad)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """;
+                    INSERT OR REPLACE INTO cuentas
+                    (iban, numero_cuenta, nombre_titular, dni, sexo, saldo, irpf, tipo_interes,
+                     limite_huella_carbono, operativa, comunitario, es_prestado, caducidad)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
         try (PreparedStatement ps = db.getConexion().prepareStatement(sql)) {
             ps.setString(1, cuenta.getNumeroIBAN());
             ps.setString(2, cuenta.getNumeroCuenta());
@@ -46,12 +46,12 @@ public class CuentaDAO {
 
     public void actualizar(CuentaBancaria cuenta) {
         String sql = """
-            UPDATE cuentas SET
-                nombre_titular=?, saldo=?, irpf=?, tipo_interes=?,
-                limite_huella_carbono=?, operativa=?, comunitario=?,
-                es_prestado=?, caducidad=?
-            WHERE iban=?
-        """;
+                    UPDATE cuentas SET
+                        nombre_titular=?, saldo=?, irpf=?, tipo_interes=?,
+                        limite_huella_carbono=?, operativa=?, comunitario=?,
+                        es_prestado=?, caducidad=?
+                    WHERE iban=?
+                """;
         try (PreparedStatement ps = db.getConexion().prepareStatement(sql)) {
             ps.setString(1, cuenta.getNombreTitular());
             ps.setDouble(2, cuenta.getSaldo());
@@ -79,10 +79,13 @@ public class CuentaDAO {
     }
 
     public CuentaBancaria buscarPorIBAN(String iban) {
-        try (PreparedStatement ps = db.getConexion().prepareStatement("SELECT * FROM cuentas WHERE iban=?")) {
+        String sql = "SELECT * FROM cuentas WHERE iban=?";
+        try (PreparedStatement ps = db.getConexion().prepareStatement(sql)) {
             ps.setString(1, iban);
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) return mapear(rs);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next())
+                    return mapear(rs);
+            }
         } catch (SQLException e) {
             System.err.println("[CuentaDAO] Error buscando: " + e.getMessage());
         }
@@ -92,7 +95,7 @@ public class CuentaDAO {
     public List<CuentaBancaria> listarTodas() {
         List<CuentaBancaria> lista = new ArrayList<>();
         try (Statement st = db.getConexion().createStatement();
-             ResultSet rs = st.executeQuery("SELECT * FROM cuentas ORDER BY nombre_titular")) {
+                ResultSet rs = st.executeQuery("SELECT * FROM cuentas ORDER BY nombre_titular")) {
             while (rs.next()) {
                 lista.add(mapear(rs));
             }
@@ -104,12 +107,58 @@ public class CuentaDAO {
 
     public int contarCuentas() {
         try (Statement st = db.getConexion().createStatement();
-             ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM cuentas")) {
-            if (rs.next()) return rs.getInt(1);
+                ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM cuentas")) {
+            if (rs.next())
+                return rs.getInt(1);
         } catch (SQLException e) {
             System.err.println("[CuentaDAO] Error contando: " + e.getMessage());
         }
         return 0;
+    }
+
+    /**
+     * Actualiza múltiples cuentas en una sola transacción (batch).
+     */
+    public void actualizarTodas(List<CuentaBancaria> cuentas) {
+        String sql = """
+                    UPDATE cuentas SET
+                        nombre_titular=?, saldo=?, irpf=?, tipo_interes=?,
+                        limite_huella_carbono=?, operativa=?, comunitario=?,
+                        es_prestado=?, caducidad=?
+                    WHERE iban=?
+                """;
+        Connection con = db.getConexion();
+        try {
+            con.setAutoCommit(false);
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                for (CuentaBancaria c : cuentas) {
+                    ps.setString(1, c.getNombreTitular());
+                    ps.setDouble(2, c.getSaldo());
+                    ps.setDouble(3, c.getIrpf());
+                    ps.setDouble(4, c.getTipoInteres());
+                    ps.setDouble(5, c.getLimiteHuellaCarbono());
+                    ps.setInt(6, c.isOperativa() ? 1 : 0);
+                    ps.setInt(7, c.isComunitario() ? 1 : 0);
+                    ps.setInt(8, c.isEsPrestado() ? 1 : 0);
+                    ps.setString(9, c.getCaducidad() != null ? c.getCaducidad().toString() : null);
+                    ps.setString(10, c.getNumeroIBAN());
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+            con.commit();
+        } catch (SQLException e) {
+            System.err.println("[CuentaDAO] Error en batch update: " + e.getMessage());
+            try {
+                con.rollback();
+            } catch (SQLException ex) {
+                /* ignore */ }
+        } finally {
+            try {
+                con.setAutoCommit(true);
+            } catch (SQLException ex) {
+                /* ignore */ }
+        }
     }
 
     private CuentaBancaria mapear(ResultSet rs) throws SQLException {

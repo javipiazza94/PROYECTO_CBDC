@@ -4,9 +4,9 @@ import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Cuenta bancaria CBDC controlada por el Banco Central.
@@ -24,13 +24,14 @@ public class CuentaBancaria {
     private boolean operativa;
     private double saldo;
     private double irpf;
+    private double saldoPreIRPF;
     private double tipoInteres;
     private double limiteHuellaCarbono;
     private LocalDate caducidad;
     private List<Transaccion> transacciones;
     private List<Producto> compras;
 
-    private static final Set<String> numerosUtilizados = new HashSet<>();
+    private static final Set<String> numerosUtilizados = ConcurrentHashMap.newKeySet();
     private static final SecureRandom random = new SecureRandom();
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -41,6 +42,9 @@ public class CuentaBancaria {
 
     public CuentaBancaria(String nombreTitular, char sexo, double saldoInicial) {
         this();
+        if (nombreTitular == null || nombreTitular.trim().isEmpty()) {
+            throw new IllegalArgumentException("El nombre del titular no puede ser nulo ni vacío");
+        }
         this.numeroCuenta = generarNumeroCuenta();
         this.nombreTitular = nombreTitular;
         this.dni = generarDNI();
@@ -99,15 +103,19 @@ public class CuentaBancaria {
     // ======================== OPERACIONES ========================
 
     public void depositar(double cantidad) {
-        if (cantidad <= 0) return;
+        if (cantidad <= 0)
+            return;
         this.saldo += cantidad;
-        if (saldo >= 0) operativa = true;
+        if (saldo >= 0)
+            operativa = true;
     }
 
     public void retirar(double cantidad) {
-        if (cantidad <= 0) return;
+        if (cantidad <= 0)
+            return;
         this.saldo -= cantidad;
-        if (saldo < 0) operativa = false;
+        if (saldo < 0)
+            operativa = false;
     }
 
     public boolean validarRetiro(double cantidad) {
@@ -115,6 +123,9 @@ public class CuentaBancaria {
     }
 
     public void realizarCompra(Producto producto) {
+        if (producto == null) {
+            throw new IllegalArgumentException("El producto no puede ser nulo");
+        }
         if (!operativa) {
             throw new IllegalStateException("La cuenta no está operativa");
         }
@@ -126,13 +137,15 @@ public class CuentaBancaria {
             operativa = false;
             throw new IllegalStateException("Compra excede el límite de huella de carbono");
         }
-        this.saldo -= producto.getPrecio();
+        retirar(producto.getPrecio());
         this.compras.add(producto);
     }
 
     public void transferir(double cantidad, CuentaBancaria destino) {
-        if (!operativa) throw new IllegalStateException("Cuenta no operativa");
-        if (cantidad <= 0 || cantidad > saldo) throw new IllegalArgumentException("Saldo insuficiente");
+        if (!operativa)
+            throw new IllegalStateException("Cuenta no operativa");
+        if (cantidad <= 0 || cantidad > saldo)
+            throw new IllegalArgumentException("Saldo insuficiente");
         this.saldo -= cantidad;
         destino.depositar(cantidad);
     }
@@ -151,6 +164,7 @@ public class CuentaBancaria {
 
     /**
      * Aplica tipo de interés al saldo.
+     * 
      * @return nuevo saldo después de aplicar interés
      */
     public double aplicarTipoInteres() {
@@ -163,13 +177,17 @@ public class CuentaBancaria {
     }
 
     /**
-     * Calcula el IRPF por tramos (versión corregida).
+     * Calcula el IRPF por tramos.
+     * 
      * @return importe total de IRPF
      */
     public double calcularIRPF() {
         double irpfTotal = 0;
         double base = this.saldo;
-        if (base <= 0) return 0;
+        if (base <= 0)
+            return 0;
+
+        double saldoPreIRPF = base;
 
         // Tramos de mayor a menor para cálculo correcto
         if (base > 300000) {
@@ -197,73 +215,151 @@ public class CuentaBancaria {
         }
 
         this.irpf = irpfTotal;
+        this.saldoPreIRPF = saldoPreIRPF;
         return irpfTotal;
     }
 
+    /**
+     * Porcentaje efectivo de IRPF sobre el saldo previo a la deducción.
+     */
     public double calcularPorcentajeIRPF() {
-        if (saldo <= 0) return 0;
-        return (irpf / saldo) * 100;
+        if (saldoPreIRPF <= 0)
+            return 0;
+        return (irpf / saldoPreIRPF) * 100;
     }
 
     // ======================== GETTERS / SETTERS ========================
 
-    public String getNumeroCuenta() { return numeroCuenta; }
-    public void setNumeroCuenta(String v) { this.numeroCuenta = v; }
+    public String getNumeroCuenta() {
+        return numeroCuenta;
+    }
 
-    public String getNumeroIBAN() { return numeroIBAN; }
-    public void setNumeroIBAN(String v) { this.numeroIBAN = v; }
+    public void setNumeroCuenta(String v) {
+        this.numeroCuenta = v;
+    }
 
-    public String getNombreTitular() { return nombreTitular; }
-    public void setNombreTitular(String v) { this.nombreTitular = v; }
+    public String getNumeroIBAN() {
+        return numeroIBAN;
+    }
 
-    public String getDni() { return dni; }
-    public void setDni(String v) { this.dni = v; }
+    public void setNumeroIBAN(String v) {
+        this.numeroIBAN = v;
+    }
 
-    public char getSexo() { return sexo; }
-    public void setSexo(char v) { this.sexo = v; }
+    public String getNombreTitular() {
+        return nombreTitular;
+    }
 
-    public boolean isComunitario() { return comunitario; }
-    public void setComunitario(boolean v) { this.comunitario = v; }
+    public void setNombreTitular(String v) {
+        this.nombreTitular = v;
+    }
 
-    public boolean isEsPrestado() { return esPrestado; }
-    public void setEsPrestado(boolean v) { this.esPrestado = v; }
+    public String getDni() {
+        return dni;
+    }
 
-    public boolean isOperativa() { return operativa; }
-    public void setOperativa(boolean v) { this.operativa = v; }
+    public void setDni(String v) {
+        this.dni = v;
+    }
 
-    public double getSaldo() { return saldo; }
-    public void setSaldo(double v) { this.saldo = v; }
+    public char getSexo() {
+        return sexo;
+    }
 
-    public double getIrpf() { return irpf; }
-    public void setIrpf(double v) { this.irpf = v; }
+    public void setSexo(char v) {
+        this.sexo = v;
+    }
 
-    public double getTipoInteres() { return tipoInteres; }
-    public void setTipoInteres(double v) { this.tipoInteres = v; }
+    public boolean isComunitario() {
+        return comunitario;
+    }
 
-    public double getLimiteHuellaCarbono() { return limiteHuellaCarbono; }
-    public void setLimiteHuellaCarbono(double v) { this.limiteHuellaCarbono = v; }
+    public void setComunitario(boolean v) {
+        this.comunitario = v;
+    }
 
-    public LocalDate getCaducidad() { return caducidad; }
-    public void setCaducidad(LocalDate v) { this.caducidad = v; }
+    public boolean isEsPrestado() {
+        return esPrestado;
+    }
+
+    public void setEsPrestado(boolean v) {
+        this.esPrestado = v;
+    }
+
+    public boolean isOperativa() {
+        return operativa;
+    }
+
+    public void setOperativa(boolean v) {
+        this.operativa = v;
+    }
+
+    public double getSaldo() {
+        return saldo;
+    }
+
+    public void setSaldo(double v) {
+        this.saldo = v;
+    }
+
+    public double getIrpf() {
+        return irpf;
+    }
+
+    public void setIrpf(double v) {
+        this.irpf = v;
+    }
+
+    public double getTipoInteres() {
+        return tipoInteres;
+    }
+
+    public void setTipoInteres(double v) {
+        this.tipoInteres = v;
+    }
+
+    public double getLimiteHuellaCarbono() {
+        return limiteHuellaCarbono;
+    }
+
+    public void setLimiteHuellaCarbono(double v) {
+        this.limiteHuellaCarbono = v;
+    }
+
+    public LocalDate getCaducidad() {
+        return caducidad;
+    }
+
+    public void setCaducidad(LocalDate v) {
+        this.caducidad = v;
+    }
 
     public String getCaducidadFormateada() {
         return caducidad != null ? caducidad.format(FMT) : "";
     }
 
-    public List<Transaccion> getTransacciones() { return transacciones; }
-    public void setTransacciones(List<Transaccion> v) { this.transacciones = v; }
+    public List<Transaccion> getTransacciones() {
+        return transacciones;
+    }
 
-    public List<Producto> getCompras() { return compras; }
-    public void setCompras(List<Producto> v) { this.compras = v; }
+    public void setTransacciones(List<Transaccion> v) {
+        this.transacciones = v;
+    }
+
+    public List<Producto> getCompras() {
+        return compras;
+    }
+
+    public void setCompras(List<Producto> v) {
+        this.compras = v;
+    }
 
     public String getSexoTexto() {
         return sexo == 'h' ? "Hombre" : "Mujer";
     }
 
     public String getOperatividadTexto() {
-        if (!operativa) return "NO";
-        if (limiteHuellaCarbono > 0 && calcularHuellaCarbonoTotal() > limiteHuellaCarbono) return "NO";
-        return "SÍ";
+        return operativa ? "SÍ" : "NO";
     }
 
     @Override

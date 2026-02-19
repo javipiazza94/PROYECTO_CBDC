@@ -2,16 +2,20 @@ package cbdc.model;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Banco Central Europeo — Controla todas las cuentas CBDC.
- * Gestiona la política monetaria: tipos de interés, emisión, préstamos, IRPF, etc.
+ * Gestiona la política monetaria: tipos de interés, emisión, préstamos, IRPF,
+ * etc.
  */
 public class BancoCentral {
 
     private double tipoInteres;
-    private List<CuentaBancaria> cuentas;
+    private final List<CuentaBancaria> cuentas;
+    private final Map<String, CuentaBancaria> indicePorIBAN;
     private double baseMonetaria;
     private double coeficienteReserva;
     private double multiplicadorMonetario;
@@ -19,10 +23,11 @@ public class BancoCentral {
     public BancoCentral(double coeficienteReserva) {
         if (coeficienteReserva <= 0 || coeficienteReserva >= 1) {
             throw new IllegalArgumentException(
-                "El coeficiente de caja debe estar entre 0 y 1 (exclusivo). Valor recibido: " + coeficienteReserva);
+                    "El coeficiente de caja debe estar entre 0 y 1 (exclusivo). Valor recibido: " + coeficienteReserva);
         }
         this.tipoInteres = 0;
         this.cuentas = new ArrayList<>();
+        this.indicePorIBAN = new HashMap<>();
         this.baseMonetaria = 0;
         this.coeficienteReserva = coeficienteReserva;
         this.multiplicadorMonetario = 1.0 / coeficienteReserva;
@@ -30,42 +35,72 @@ public class BancoCentral {
 
     // ======================== INDICADORES MONETARIOS ========================
 
-    public double getBaseMonetaria() { return baseMonetaria; }
-    public double getCoeficienteReserva() { return coeficienteReserva; }
-    public double getTipoInteres() { return tipoInteres; }
-    public double getMultiplicadorMonetario() { return multiplicadorMonetario; }
+    public double getBaseMonetaria() {
+        return baseMonetaria;
+    }
+
+    public double getCoeficienteReserva() {
+        return coeficienteReserva;
+    }
+
+    public double getTipoInteres() {
+        return tipoInteres;
+    }
+
+    public double getMultiplicadorMonetario() {
+        return multiplicadorMonetario;
+    }
 
     public double getOfertaMonetaria() {
         return baseMonetaria * multiplicadorMonetario;
     }
 
-    public List<CuentaBancaria> getCuentas() { return cuentas; }
+    public List<CuentaBancaria> getCuentas() {
+        return cuentas;
+    }
 
     // ======================== GESTIÓN DE CUENTAS ========================
 
     public void crearCuenta(CuentaBancaria cuenta) {
+        if (cuenta == null)
+            return;
         cuentas.add(cuenta);
+        if (cuenta.getNumeroIBAN() != null) {
+            indicePorIBAN.put(cuenta.getNumeroIBAN().toUpperCase(), cuenta);
+        }
     }
 
     public void eliminarCuenta(CuentaBancaria cuenta) {
+        if (cuenta == null)
+            return;
         cuentas.remove(cuenta);
+        if (cuenta.getNumeroIBAN() != null) {
+            indicePorIBAN.remove(cuenta.getNumeroIBAN().toUpperCase());
+        }
     }
 
+    /**
+     * Búsqueda O(1) por IBAN usando índice HashMap.
+     */
     public CuentaBancaria buscarPorIBAN(String iban) {
-        return cuentas.stream()
-                .filter(c -> c.getNumeroIBAN().equalsIgnoreCase(iban))
-                .findFirst().orElse(null);
+        if (iban == null)
+            return null;
+        return indicePorIBAN.get(iban.toUpperCase());
     }
 
     public CuentaBancaria buscarPorDNI(String dni) {
+        if (dni == null)
+            return null;
         return cuentas.stream()
-                .filter(c -> c.getDni().equalsIgnoreCase(dni))
+                .filter(c -> c.getDni() != null && c.getDni().equalsIgnoreCase(dni))
                 .findFirst().orElse(null);
     }
 
     public CuentaBancaria buscarPorNombre(String nombre) {
+        if (nombre == null)
+            return null;
         return cuentas.stream()
-                .filter(c -> c.getNombreTitular().equalsIgnoreCase(nombre))
+                .filter(c -> c.getNombreTitular() != null && c.getNombreTitular().equalsIgnoreCase(nombre))
                 .findFirst().orElse(null);
     }
 
@@ -112,12 +147,14 @@ public class BancoCentral {
 
     public void aplicarIRPFTotal() {
         for (CuentaBancaria c : cuentas) {
-            c.calcularIRPF();
+            double impuesto = c.calcularIRPF();
+            c.retirar(impuesto);
         }
     }
 
     public void aplicarIRPFCuenta(CuentaBancaria cuenta) {
-        cuenta.calcularIRPF();
+        double impuesto = cuenta.calcularIRPF();
+        cuenta.retirar(impuesto);
     }
 
     // ======================== HUELLA DE CARBONO ========================
@@ -145,10 +182,15 @@ public class BancoCentral {
         }
     }
 
+    /**
+     * Establece caducidad a una cuenta. Si ya expiró, aplica penalización del 50%
+     * usando retirar() para mantener consistencia con establecerCaducidadTotal().
+     */
     public void establecerCaducidadCuenta(CuentaBancaria cuenta, LocalDate fecha) {
         cuenta.setCaducidad(fecha);
         if (fecha.isBefore(LocalDate.now())) {
-            cuenta.setSaldo(cuenta.getSaldo() / 2.0);
+            double penalizacion = cuenta.getSaldo() / 2.0;
+            cuenta.retirar(penalizacion);
         }
     }
 
@@ -167,13 +209,18 @@ public class BancoCentral {
     // ======================== PRÉSTAMOS ========================
 
     /**
-     * Concede un préstamo si la cuenta es operativa y está dentro de la oferta monetaria.
+     * Concede un préstamo si la cuenta es operativa y está dentro de la oferta
+     * monetaria.
+     *
      * @return cantidad prestada, o 0 si no se concedió
      */
     public double prestarDinero(CuentaBancaria cuenta, double cantidad, LocalDate plazoEntrega) {
-        if (cantidad <= 0 || cantidad > getOfertaMonetaria()) return 0;
-        if (!cuenta.isOperativa() || cuenta.getSaldo() < 0) return 0;
-        if (plazoEntrega == null || plazoEntrega.isBefore(LocalDate.now())) return 0;
+        if (cantidad <= 0 || cantidad > getOfertaMonetaria())
+            return 0;
+        if (!cuenta.isOperativa() || cuenta.getSaldo() < 0)
+            return 0;
+        if (plazoEntrega == null || plazoEntrega.isBefore(LocalDate.now()))
+            return 0;
 
         cuenta.depositar(cantidad);
         cuenta.setEsPrestado(true);
@@ -183,12 +230,14 @@ public class BancoCentral {
 
     /**
      * Recupera un préstamo con intereses aplicados.
-     * @return cantidad total devuelta (principal + intereses)
+     *
+     * @return cantidad total devuelta (principal + intereses), o 0 si no procede
      */
     public double recuperarPrestamo(CuentaBancaria cuenta, double cantidad, LocalDate plazoEntrega) {
-        LocalDate hoy = LocalDate.now();
-        if (!cuenta.isEsPrestado()) return 0;
-        if (plazoEntrega.isAfter(hoy)) return 0;
+        if (!cuenta.isEsPrestado())
+            return 0;
+        if (plazoEntrega == null || plazoEntrega.isAfter(LocalDate.now()))
+            return 0;
 
         double total = cantidad + (cantidad * (tipoInteres / 100.0));
         cuenta.retirar(total);
@@ -226,7 +275,7 @@ public class BancoCentral {
     @Override
     public String toString() {
         return String.format(
-            "BCE [Interés=%.2f%%, Base Monetaria=%.2f, Reserva=%.4f, Oferta Monetaria=%.2f, Cuentas=%d]",
-            tipoInteres, baseMonetaria, coeficienteReserva, getOfertaMonetaria(), cuentas.size());
+                "BCE [Interés=%.2f%%, Base Monetaria=%.2f, Reserva=%.4f, Oferta Monetaria=%.2f, Cuentas=%d]",
+                tipoInteres, baseMonetaria, coeficienteReserva, getOfertaMonetaria(), cuentas.size());
     }
 }
