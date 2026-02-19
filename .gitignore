@@ -1,0 +1,24 @@
+# Build
+build/
+target/
+*.class
+
+# Database
+*.db
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+*.swp
+*~
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log
