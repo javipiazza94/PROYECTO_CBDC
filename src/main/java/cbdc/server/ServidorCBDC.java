@@ -527,15 +527,21 @@ public class ServidorCBDC extends JFrame {
         try {
             double interes = parseInput(txtInteres);
             bce.establecerTipoInteres(interes);
+
+            // Aplicar el interés a los saldos reales
+            java.util.Map<String, Double> abonos = bce.aplicarInteresTotal();
+
             List<Transaccion> trans = new java.util.ArrayList<>();
             for (CuentaBancaria c : bce.getCuentas()) {
-                trans.add(new Transaccion(c.getNumeroIBAN(), TipoTransaccion.INTERES, interes,
-                        "Tipo de interés establecido: " + interes + "%"));
+                double importeAbonado = abonos.getOrDefault(c.getNumeroIBAN(), 0.0);
+                trans.add(new Transaccion(c.getNumeroIBAN(), TipoTransaccion.INTERES, importeAbonado,
+                        String.format("Interés aplicado (%.2f%%): %.2f€", interes, importeAbonado)));
             }
+
             transaccionDAO.insertarTodas(trans);
             cuentaDAO.actualizarTodas(bce.getCuentas());
             actualizarDashboard();
-            log("INTERÉS", String.format("Tipo de interés fijado a %.2f%%", interes));
+            log("INTERÉS", String.format("Interés del %.2f%% aplicado a %d cuentas", interes, bce.getCuentas().size()));
         } catch (Exception e) {
             mostrarError("Error: " + e.getMessage());
         }
@@ -788,8 +794,8 @@ public class ServidorCBDC extends JFrame {
     }
 
     private void manejarCliente(Socket socket) {
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-                PrintWriter out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream()), true)) {
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), "UTF-8"));
+                PrintWriter out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), "UTF-8"), true)) {
 
             String linea;
             while ((linea = in.readLine()) != null) {

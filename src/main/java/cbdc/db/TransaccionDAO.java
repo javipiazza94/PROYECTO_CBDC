@@ -158,11 +158,17 @@ public class TransaccionDAO {
         t.setImporte(rs.getDouble("importe"));
         t.setDescripcion(rs.getString("descripcion"));
         String fechaStr = rs.getString("fecha");
-        if (fechaStr != null) {
+        if (fechaStr != null && !fechaStr.isEmpty()) {
             try {
+                // Intentar formato estándar
                 t.setFecha(LocalDateTime.parse(fechaStr, FMT));
-            } catch (Exception e) {
-                t.setFecha(LocalDateTime.now());
+            } catch (Exception e1) {
+                try {
+                    // Intentar formato ISO (por si acaso)
+                    t.setFecha(LocalDateTime.parse(fechaStr.replace(" ", "T")));
+                } catch (Exception e2) {
+                    t.setFecha(LocalDateTime.now());
+                }
             }
         }
         return t;

@@ -67,6 +67,7 @@ public class DatabaseManager {
                             tipo_interes REAL DEFAULT 0,
                             limite_huella_carbono REAL DEFAULT 0,
                             operativa INTEGER DEFAULT 1,
+                            bloqueada_bce INTEGER DEFAULT 0,
                             comunitario INTEGER DEFAULT 1,
                             es_prestado INTEGER DEFAULT 0,
                             caducidad TEXT,

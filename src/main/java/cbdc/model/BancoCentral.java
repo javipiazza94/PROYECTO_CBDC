@@ -141,6 +141,24 @@ public class BancoCentral {
 
     public void modificarInteresCuenta(CuentaBancaria cuenta, double interes) {
         cuenta.setTipoInteres(interes);
+        cuenta.actualizarEstadoOperativo();
+    }
+
+    /**
+     * Aplica el tipo de interés actual a todas las cuentas.
+     * 
+     * @return mapa con el IBAN y la cantidad de interés abonada
+     */
+    public Map<String, Double> aplicarInteresTotal() {
+        Map<String, Double> resultados = new HashMap<>();
+        for (CuentaBancaria c : cuentas) {
+            double abonado = c.aplicarTipoInteres();
+            if (abonado > 0) {
+                resultados.put(c.getNumeroIBAN(), abonado);
+                baseMonetaria += abonado;
+            }
+        }
+        return resultados;
     }
 
     // ======================== IRPF ========================
@@ -162,11 +180,13 @@ public class BancoCentral {
     public void establecerLimiteHuellaTotal(double limite) {
         for (CuentaBancaria c : cuentas) {
             c.setLimiteHuellaCarbono(limite);
+            c.actualizarEstadoOperativo();
         }
     }
 
     public void establecerLimiteHuellaCuenta(CuentaBancaria cuenta, double limite) {
         cuenta.setLimiteHuellaCarbono(limite);
+        cuenta.actualizarEstadoOperativo();
     }
 
     // ======================== CADUCIDAD ========================
@@ -197,12 +217,12 @@ public class BancoCentral {
     // ======================== OPERATIVIDAD ========================
 
     public void cambiarOperatividad(CuentaBancaria cuenta, boolean operativa) {
-        cuenta.setOperativa(operativa);
+        cuenta.setBloqueadaBCE(!operativa);
     }
 
     public void cambiarOperatividadTotal(boolean operativa) {
         for (CuentaBancaria c : cuentas) {
-            c.setOperativa(operativa);
+            c.setBloqueadaBCE(!operativa);
         }
     }
 

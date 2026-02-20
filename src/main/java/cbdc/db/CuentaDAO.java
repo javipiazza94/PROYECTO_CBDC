@@ -21,8 +21,8 @@ public class CuentaDAO {
         String sql = """
                     INSERT OR REPLACE INTO cuentas
                     (iban, numero_cuenta, nombre_titular, dni, sexo, saldo, irpf, tipo_interes,
-                     limite_huella_carbono, operativa, comunitario, es_prestado, caducidad)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     limite_huella_carbono, operativa, bloqueada_bce, comunitario, es_prestado, caducidad)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         try (PreparedStatement ps = db.getConexion().prepareStatement(sql)) {
             ps.setString(1, cuenta.getNumeroIBAN());
@@ -35,9 +35,10 @@ public class CuentaDAO {
             ps.setDouble(8, cuenta.getTipoInteres());
             ps.setDouble(9, cuenta.getLimiteHuellaCarbono());
             ps.setInt(10, cuenta.isOperativa() ? 1 : 0);
-            ps.setInt(11, cuenta.isComunitario() ? 1 : 0);
-            ps.setInt(12, cuenta.isEsPrestado() ? 1 : 0);
-            ps.setString(13, cuenta.getCaducidad() != null ? cuenta.getCaducidad().toString() : null);
+            ps.setInt(11, cuenta.isBloqueadaBCE() ? 1 : 0);
+            ps.setInt(12, cuenta.isComunitario() ? 1 : 0);
+            ps.setInt(13, cuenta.isEsPrestado() ? 1 : 0);
+            ps.setString(14, cuenta.getCaducidad() != null ? cuenta.getCaducidad().toString() : null);
             ps.executeUpdate();
         } catch (SQLException e) {
             System.err.println("[CuentaDAO] Error insertando cuenta: " + e.getMessage());
@@ -59,10 +60,11 @@ public class CuentaDAO {
             ps.setDouble(4, cuenta.getTipoInteres());
             ps.setDouble(5, cuenta.getLimiteHuellaCarbono());
             ps.setInt(6, cuenta.isOperativa() ? 1 : 0);
-            ps.setInt(7, cuenta.isComunitario() ? 1 : 0);
-            ps.setInt(8, cuenta.isEsPrestado() ? 1 : 0);
-            ps.setString(9, cuenta.getCaducidad() != null ? cuenta.getCaducidad().toString() : null);
-            ps.setString(10, cuenta.getNumeroIBAN());
+            ps.setInt(7, cuenta.isBloqueadaBCE() ? 1 : 0);
+            ps.setInt(8, cuenta.isComunitario() ? 1 : 0);
+            ps.setInt(9, cuenta.isEsPrestado() ? 1 : 0);
+            ps.setString(10, cuenta.getCaducidad() != null ? cuenta.getCaducidad().toString() : null);
+            ps.setString(11, cuenta.getNumeroIBAN());
             ps.executeUpdate();
         } catch (SQLException e) {
             System.err.println("[CuentaDAO] Error actualizando cuenta: " + e.getMessage());
@@ -138,10 +140,11 @@ public class CuentaDAO {
                     ps.setDouble(4, c.getTipoInteres());
                     ps.setDouble(5, c.getLimiteHuellaCarbono());
                     ps.setInt(6, c.isOperativa() ? 1 : 0);
-                    ps.setInt(7, c.isComunitario() ? 1 : 0);
-                    ps.setInt(8, c.isEsPrestado() ? 1 : 0);
-                    ps.setString(9, c.getCaducidad() != null ? c.getCaducidad().toString() : null);
-                    ps.setString(10, c.getNumeroIBAN());
+                    ps.setInt(7, c.isBloqueadaBCE() ? 1 : 0);
+                    ps.setInt(8, c.isComunitario() ? 1 : 0);
+                    ps.setInt(9, c.isEsPrestado() ? 1 : 0);
+                    ps.setString(10, c.getCaducidad() != null ? c.getCaducidad().toString() : null);
+                    ps.setString(11, c.getNumeroIBAN());
                     ps.addBatch();
                 }
                 ps.executeBatch();
@@ -173,13 +176,14 @@ public class CuentaDAO {
         c.setIrpf(rs.getDouble("irpf"));
         c.setTipoInteres(rs.getDouble("tipo_interes"));
         c.setLimiteHuellaCarbono(rs.getDouble("limite_huella_carbono"));
-        c.setOperativa(rs.getInt("operativa") == 1);
+        c.setBloqueadaBCE(rs.getInt("bloqueada_bce") == 1);
         c.setComunitario(rs.getInt("comunitario") == 1);
         c.setEsPrestado(rs.getInt("es_prestado") == 1);
         String cad = rs.getString("caducidad");
         if (cad != null && !cad.isEmpty()) {
             c.setCaducidad(LocalDate.parse(cad));
         }
+        c.actualizarEstadoOperativo(); // Asegurar que 'operativa' se calcule bien
         return c;
     }
 }

@@ -19,9 +19,10 @@ public class CuentaBancaria {
     private String nombreTitular;
     private String dni;
     private char sexo;
-    private boolean comunitario;
+    private boolean comunitaria; // Antes comunitario
     private boolean esPrestado;
     private boolean operativa;
+    private boolean bloqueadaBCE; // Nuevo: bloqueo manual desde el servidor
     private double saldo;
     private double irpf;
     private double saldoPreIRPF;
@@ -54,7 +55,8 @@ public class CuentaBancaria {
         this.tipoInteres = 0;
         this.limiteHuellaCarbono = 0;
         this.operativa = true;
-        this.comunitario = true;
+        this.bloqueadaBCE = false;
+        this.comunitaria = true;
         this.esPrestado = false;
         this.caducidad = LocalDate.now().plusYears(5);
         this.numeroIBAN = generarIBAN();
@@ -106,16 +108,26 @@ public class CuentaBancaria {
         if (cantidad <= 0)
             return;
         this.saldo += cantidad;
-        if (saldo >= 0)
-            operativa = true;
+        actualizarEstadoOperativo();
     }
 
     public void retirar(double cantidad) {
         if (cantidad <= 0)
             return;
         this.saldo -= cantidad;
-        if (saldo < 0)
-            operativa = false;
+        actualizarEstadoOperativo();
+    }
+
+    /**
+     * Centraliza la lógica de si una cuenta puede operar.
+     * Considera saldo, huella CO2, caducidad y bloqueo manual.
+     */
+    public void actualizarEstadoOperativo() {
+        boolean saldoOk = this.saldo >= 0;
+        boolean co2Ok = (limiteHuellaCarbono <= 0) || (calcularHuellaCarbonoTotal() <= limiteHuellaCarbono);
+        boolean fechaOk = (caducidad == null) || !caducidad.isBefore(LocalDate.now());
+
+        this.operativa = saldoOk && co2Ok && fechaOk && !bloqueadaBCE;
     }
 
     public boolean validarRetiro(double cantidad) {
@@ -155,11 +167,8 @@ public class CuentaBancaria {
     }
 
     public boolean verificarLimiteHuella() {
-        if (limiteHuellaCarbono > 0 && calcularHuellaCarbonoTotal() > limiteHuellaCarbono) {
-            this.operativa = false;
-            return false;
-        }
-        return true;
+        actualizarEstadoOperativo();
+        return this.operativa;
     }
 
     /**
@@ -271,11 +280,20 @@ public class CuentaBancaria {
     }
 
     public boolean isComunitario() {
-        return comunitario;
+        return comunitaria;
     }
 
     public void setComunitario(boolean v) {
-        this.comunitario = v;
+        this.comunitaria = v;
+    }
+
+    public boolean isBloqueadaBCE() {
+        return bloqueadaBCE;
+    }
+
+    public void setBloqueadaBCE(boolean v) {
+        this.bloqueadaBCE = v;
+        actualizarEstadoOperativo();
     }
 
     public boolean isEsPrestado() {
