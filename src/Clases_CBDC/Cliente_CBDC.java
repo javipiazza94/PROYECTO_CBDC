@@ -25,10 +25,7 @@ import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
 import java.util.Date;
-import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
 import java.awt.event.ActionEvent;
@@ -370,11 +367,11 @@ public class Cliente_CBDC extends JFrame {
 					System.exit(0);
 				}
 				modelo = new Cuenta_bancaria_CBDC(nombre_cuenta, sexo, saldo_inicial);
-				datoscorrectos=true;
+				datoscorrectos = true;
 			} catch (NumberFormatException e1) {
 				JOptionPane.showMessageDialog(null, "Introduzca bien los datos. Gracias", "Advertencia",
 						JOptionPane.WARNING_MESSAGE);
-			}	
+			}
 		}
 
 		// CREAMOS LAS LISTAS
@@ -626,10 +623,11 @@ public class Cliente_CBDC extends JFrame {
 					listaImporteTemporal.add(String.valueOf(numero));
 
 					// Actualiza los datos de las JList
-					listaProductos.setListData(listaProductosTemporal.toArray(new String[listaProductosTemporal.size()]));
+					listaProductos
+							.setListData(listaProductosTemporal.toArray(new String[listaProductosTemporal.size()]));
 					listaTransacciones.setListData(modelo.obtenerIdTransacciones());
 					listaImporte.setListData(listaImporteTemporal.toArray(new String[listaImporteTemporal.size()]));
-				
+
 				} catch (NumberFormatException e1) {
 					ingresar_cantidad.setText("ERROR");
 					ingresar_cantidad.setForeground(Color.red);
@@ -641,7 +639,7 @@ public class Cliente_CBDC extends JFrame {
 		milamina.add(ingresar_boton);
 
 		JButton gastar_boton = new JButton("RETIRAR");
-		gastar_boton.addActionListener(new ActionListener() {		
+		gastar_boton.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				try {
 					if (modelo.EsOperativa() && modelo.obtenerSaldo() > 0) {
@@ -671,9 +669,11 @@ public class Cliente_CBDC extends JFrame {
 
 							// Actualiza los datos de las JList
 							listaProductos
-									.setListData(listaProductosTemporal.toArray(new String[listaProductosTemporal.size()]));
+									.setListData(
+											listaProductosTemporal.toArray(new String[listaProductosTemporal.size()]));
 							listaTransacciones.setListData(modelo.obtenerIdTransacciones());
-							listaImporte.setListData(listaImporteTemporal.toArray(new String[listaImporteTemporal.size()]));
+							listaImporte
+									.setListData(listaImporteTemporal.toArray(new String[listaImporteTemporal.size()]));
 						} else {
 							JOptionPane.showMessageDialog(null,
 									"La operación no es posible porque no tiene suficiente saldo", "Advertencia",
@@ -682,10 +682,10 @@ public class Cliente_CBDC extends JFrame {
 					} else {
 						modelo.mensajeOperatividad();
 					}
-				}catch (NumberFormatException e1) {
+				} catch (NumberFormatException e1) {
 					gastar_cantidad.setText("ERROR");
 					gastar_cantidad.setForeground(Color.red);
-				}	
+				}
 			}
 		});
 		gastar_boton.setFont(new Font("Verdana Pro Cond", Font.BOLD, 15));
